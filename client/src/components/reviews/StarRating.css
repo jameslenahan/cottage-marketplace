@@ -1,0 +1,42 @@
+.star-rating {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.star {
+  color: var(--color-cream-darker);
+  display: inline-flex;
+}
+
+.star.filled {
+  color: var(--color-honey);
+}
+
+.star.interactive {
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+
+.star.interactive:hover {
+  transform: scale(1.1);
+}
+
+.star svg {
+  width: 1em;
+  height: 1em;
+}
+
+.star-sm svg {
+  width: 14px;
+  height: 14px;
+}
+
+.star-md svg {
+  width: 20px;
+  height: 20px;
+}
+
+.star-lg svg {
+  width: 28px;
+  height: 28px;
+}

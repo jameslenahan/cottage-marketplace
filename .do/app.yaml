@@ -1,0 +1,56 @@
+# DigitalOcean App Platform Spec
+name: cottage
+
+services:
+  # Backend API
+  - name: api
+    source_dir: /server
+    github:
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile.prod
+    http_port: 3001
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    routes:
+      - path: /api
+    envs:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+      - key: JWT_SECRET
+        scope: RUN_TIME
+        type: SECRET
+      - key: ANTHROPIC_API_KEY
+        scope: RUN_TIME
+        type: SECRET
+      - key: CORS_ORIGIN
+        scope: RUN_TIME
+        value: ${APP_URL}
+
+  # Frontend
+  - name: web
+    source_dir: /client
+    github:
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile.prod
+    http_port: 80
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    routes:
+      - path: /
+    envs:
+      - key: VITE_API_URL
+        scope: BUILD_TIME
+        value: ${APP_URL}/api
+
+databases:
+  - name: cottage-db
+    engine: PG
+    production: false
+    cluster_name: cottage-db
+    db_name: cottage
+    db_user: cottage

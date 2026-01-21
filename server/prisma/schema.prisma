@@ -1,0 +1,357 @@
+// Cottage Local Database Schema
+// PostgreSQL with Prisma ORM
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ============================================
+// USERS & SELLERS
+// ============================================
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String
+  role          UserRole  @default(BUYER)
+
+  // Profile
+  businessName  String?
+  displayName   String?
+  bio           String?
+  avatar        String?
+  coverPhoto    String?
+
+  // Location
+  address       String?
+  city          String?
+  state         String?
+  zip           String?
+  phone         String?
+  latitude      Float?
+  longitude     Float?
+
+  // Seller info
+  industries    String[]  // ['food', 'candles', etc.]
+  website       String?
+  socialLinks   Json?     // { instagram, facebook, etc. }
+
+  // Metrics (denormalized for performance)
+  rating        Float     @default(0)
+  reviewCount   Int       @default(0)
+  responseTime  String?   // "< 1 hour", "< 24 hours"
+  completedOrders Int     @default(0)
+
+  // Relations
+  products      Product[]
+  licenses      License[]
+  portfolioItems PortfolioItem[]
+  reviewsGiven  Review[]  @relation("ReviewBuyer")
+  reviewsReceived Review[] @relation("ReviewSeller")
+  orders        Order[]   @relation("OrderBuyer")
+  sales         Order[]   @relation("OrderSeller")
+  favorites     Favorite[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([city, state])
+  @@index([role])
+}
+
+enum UserRole {
+  BUYER
+  SELLER
+  BOTH
+  ADMIN
+}
+
+// ============================================
+// LICENSES & VERIFICATION
+// ============================================
+
+model License {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type          String    // 'cottage_food', 'business', etc.
+  jurisdiction  String    // 'CT', 'NY', etc.
+  number        String?
+  issuedAt      DateTime?
+  expiresAt     DateTime?
+  verified      Boolean   @default(false)
+  verifiedAt    DateTime?
+  verifiedBy    String?   // admin user id
+  documentUrl   String?   // uploaded license image
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([type, jurisdiction])
+}
+
+// ============================================
+// PRODUCTS
+// ============================================
+
+model Product {
+  id            String    @id @default(uuid())
+  sellerId      String
+  seller        User      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  // Basic info
+  name          String
+  description   String?
+  price         Float
+  images        String[]
+
+  // Classification
+  industry      String    // 'food', 'candles', etc.
+  category      String?   // 'baked_goods', 'container_candles'
+  subcategory   String?
+  tags          String[]
+
+  // Industry-specific details (JSON for flexibility)
+  details       Json?     // { ingredients, allergens, netWeight, etc. }
+
+  // Compliance
+  status        ProductStatus @default(PENDING)
+  compliance    Json?     // Full validation result from AI
+  jurisdiction  String    // State validated against
+  disclosures   String[]  // Required disclosures
+  labelGenerated Boolean  @default(false)
+
+  // Availability
+  availability  AvailabilityStatus @default(AVAILABLE)
+  quantity      Int?
+  madeToOrder   Boolean   @default(false)
+  leadTimeDays  Int?
+
+  // Shipping/pickup
+  localPickup   Boolean   @default(true)
+  delivery      Boolean   @default(false)
+  deliveryRadius Int?     // miles
+  shippingAvailable Boolean @default(false)
+
+  // Metrics
+  viewCount     Int       @default(0)
+  favoriteCount Int       @default(0)
+
+  // Relations
+  reviews       Review[]
+  orderItems    OrderItem[]
+  favorites     Favorite[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([sellerId])
+  @@index([industry])
+  @@index([status])
+  @@index([category])
+  @@index([jurisdiction])
+}
+
+enum ProductStatus {
+  PENDING
+  APPROVED
+  NEEDS_CHANGES
+  REJECTED
+  ARCHIVED
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  LOW_STOCK
+  OUT_OF_STOCK
+  MADE_TO_ORDER
+  SEASONAL
+}
+
+// ============================================
+// FAVORITES
+// ============================================
+
+model Favorite {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime  @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@index([productId])
+}
+
+// ============================================
+// REVIEWS
+// ============================================
+
+model Review {
+  id            String    @id @default(uuid())
+  type          ReviewType
+
+  // Target (product or seller)
+  productId     String?
+  product       Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellerId      String?
+  seller        User?     @relation("ReviewSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  // Author
+  buyerId       String
+  buyer         User      @relation("ReviewBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  orderId       String?
+
+  // Content
+  rating        Int       // 1-5
+  title         String?
+  body          String?
+  images        String[]
+
+  // Metadata
+  verifiedPurchase Boolean @default(false)
+  helpfulVotes  Int       @default(0)
+  reported      Boolean   @default(false)
+  edited        Boolean   @default(false)
+
+  // Seller response
+  sellerResponse String?
+  sellerRespondedAt DateTime?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([productId])
+  @@index([sellerId])
+  @@index([buyerId])
+  @@index([rating])
+}
+
+enum ReviewType {
+  PRODUCT
+  SELLER
+}
+
+// ============================================
+// PORTFOLIO
+// ============================================
+
+model PortfolioItem {
+  id            String    @id @default(uuid())
+  sellerId      String
+  seller        User      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  title         String
+  description   String?
+  images        String[]
+
+  industry      String?
+  category      String?
+  tags          String[]
+
+  featured      Boolean   @default(false)
+  displayOrder  Int       @default(0)
+  viewCount     Int       @default(0)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([sellerId])
+  @@index([featured])
+}
+
+// ============================================
+// ORDERS
+// ============================================
+
+model Order {
+  id            String    @id @default(uuid())
+  orderNumber   String    @unique @default(uuid())
+
+  buyerId       String
+  buyer         User      @relation("OrderBuyer", fields: [buyerId], references: [id])
+  sellerId      String
+  seller        User      @relation("OrderSeller", fields: [sellerId], references: [id])
+
+  status        OrderStatus @default(PENDING)
+
+  // Items
+  items         OrderItem[]
+  subtotal      Float
+  deliveryFee   Float     @default(0)
+  total         Float
+
+  // Fulfillment
+  fulfillmentType FulfillmentType
+  deliveryAddress String?
+  deliveryNotes String?
+  scheduledDate DateTime?
+  completedAt   DateTime?
+
+  // Communication
+  messages      OrderMessage[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@index([orderNumber])
+}
+
+model OrderItem {
+  id            String    @id @default(uuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product   @relation(fields: [productId], references: [id])
+
+  quantity      Int
+  unitPrice     Float
+  total         Float
+  notes         String?
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderMessage {
+  id            String    @id @default(uuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  senderId      String
+  message       String
+  read          Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  @@index([orderId])
+  @@index([senderId])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum FulfillmentType {
+  PICKUP
+  DELIVERY
+  SHIPPING
+}

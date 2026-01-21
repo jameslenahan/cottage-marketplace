@@ -1,0 +1,69 @@
+/* Loader Component */
+.loader-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.loader-wrapper.centered {
+  justify-content: center;
+  min-height: 200px;
+  width: 100%;
+}
+
+.loader {
+  display: inline-flex;
+}
+
+.loader-spinner {
+  border-radius: 50%;
+  border-style: solid;
+  border-color: var(--forest-light);
+  border-top-color: var(--forest);
+  animation: spin 0.8s linear infinite;
+}
+
+/* Sizes */
+.loader-small .loader-spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.loader-medium .loader-spinner {
+  width: 32px;
+  height: 32px;
+  border-width: 3px;
+}
+
+.loader-large .loader-spinner {
+  width: 48px;
+  height: 48px;
+  border-width: 4px;
+}
+
+.loader-text {
+  color: var(--charcoal-light);
+  font-size: var(--text-sm);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Full page loader */
+.page-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
+  z-index: var(--z-modal);
+}

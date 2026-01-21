@@ -1,0 +1,18 @@
+.btn-full-width {
+  width: 100%;
+}
+
+.btn-loading {
+  position: relative;
+}
+
+.btn-loading .spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.btn-text-hidden {
+  opacity: 0;
+}

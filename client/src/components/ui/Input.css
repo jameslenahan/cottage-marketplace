@@ -1,0 +1,4 @@
+.required-mark {
+  color: var(--color-error);
+  margin-left: var(--space-xs);
+}
